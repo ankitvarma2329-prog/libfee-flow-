@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LibFee Flow — Self-Study Library Fee &amp; WhatsApp Manager</title>
+  <style>
+    :root {
+      --brand: #1E3A8A;
+      --brand-dark: #172554;
+      --brand-soft: #EFF6FF;
+      --paid: #16A34A;
+      --paid-soft: #F0FDF4;
+      --paid-border: #BBF7D0;
+      --due: #D97706;
+      --due-soft: #FFFBEB;
+      --due-border: #FDE68A;
+      --overdue: #DC2626;
+      --overdue-soft: #FEF2F2;
+      --overdue-border: #FECACA;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .app { display: flex; min-height: 100vh; }
+
+    /* Sidebar (Desktop) */
+    .sidebar {
+      width: 256px;
+      background: #fff;
+      border-right: 1px solid var(--border);
+      position: fixed;
+      inset: 0 auto 0 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 30;
+    }
+    .brand-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 16px 20px; border-bottom: 1px solid #F1F5F9;
+    }
+    .logo-box {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--brand); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 800; font-size: 16px; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .lib-pill {
+      margin: 16px 16px 8px; padding: 12px;
+      background: var(--brand-soft); border: 1px solid #DBEAFE;
+      border-radius: 12px;
+    }
+    .lib-pill-name { font-size: 12px; font-weight: 700; color: var(--brand); }
+    .lib-pill-upi { font-size: 11px; color: #475569; font-family: ui-monospace, monospace; margin-top: 3px; word-break: break-all; }
+    .nav { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .nav-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; padding: 11px 14px; border-radius: 12px;
+      border: 0; background: transparent; color: #475569;
+      font-size: 14px; font-weight: 600; cursor: pointer; text-align: left;
+      transition: all .15s;
+    }
+    .nav-btn:hover { background: #F1F5F9; color: var(--text); }
+    .nav-btn.active { background: var(--brand); color: #fff; }
+    .nav-btn .badge-cnt {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--overdue-soft); color: var(--overdue); border: 1px solid var(--overdue-border);
+    }
+    .nav-btn.active .badge-cnt { background: rgba(255,255,255,.22); color: #fff; border-color: transparent; }
+    .sidebar-foot {
+      padding: 14px 18px; border-top: 1px solid #F1F5F9;
+      font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--paid); display: inline-block; }
+
+    /* Mobile Header & Bottom Nav */
+    .mobile-header {
+      display: none; position: sticky; top: 0; z-index: 30;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border); padding: 10px 16px;
+      align-items: center; justify-content: space-between;
+    }
+    .bottom-nav {
+      display: none; position: fixed; inset: auto 0 0 0; z-index: 30;
+      background: #fff; border-top: 1px solid var(--border);
+      grid-template-columns: repeat(4, 1fr); height: 64px;
+    }
+    .bnav-btn {
+      border: 0; background: transparent; color: var(--muted);
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    }
+    .bnav-btn.active { color: var(--brand); }
+    .bnav-btn .ico { font-size: 18px; padding: 2px 12px; border-radius: 999px; }
+    .bnav-btn.active .ico { background: var(--brand-soft); }
+
+    /* Main */
+    .main { flex: 1; margin-left: 256px; padding: 24px 28px 60px; max-width: 1180px; min-width: 0; }
+    .page-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 20px;
+    }
+    .page-title { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent;
+      font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none;
+      transition: all .15s; white-space: nowrap;
+    }
+    .btn-sm { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 12px; }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-paid { background: var(--paid); color: #fff; }
+    .btn-paid:hover { background: #15803D; }
+    .btn-wa { background: #ECFDF5; color: #065F46; border-color: #6EE7B7; }
+    .btn-wa:hover { background: #D1FAE5; }
+    .btn-outline { background: #fff; color: #334155; border-color: #CBD5E1; }
+    .btn-outline:hover { background: #F8FAFC; }
+    .btn-danger { background: var(--overdue-soft); color: var(--overdue); border-color: var(--overdue-border); }
+    .btn-danger:hover { background: #FEE2E2; }
+
+    /* Cards */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px;
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; font-weight: 500; }
+
+    /* Progress */
+    .progress-wrap { margin-bottom: 20px; }
+    .progress-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      font-size: 13px; margin-bottom: 8px;
+    }
+    .progress-bar { height: 14px; border-radius: 999px; background: #E2E8F0; overflow: hidden; }
+    .progress-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--brand), var(--paid));
+      transition: width .4s ease;
+    }
+
+    /* Filters */
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 14px; border-radius: 12px; border: 1px solid var(--border);
+      background: #fff; color: #334155; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .tab-cnt {
+      padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: #F1F5F9; color: #475569;
+    }
+    .tab-btn.active .tab-cnt { background: rgba(255,255,255,.22); color: #fff; }
+    .input, .select, .textarea {
+      height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid #CBD5E1;
+      background: #fff; font-size: 13px; color: var(--text); outline: none; font-family: inherit;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(30,58,138,.12); }
+    .textarea { height: auto; padding: 12px; width: 100%; resize: vertical; line-height: 1.5; }
+
+    /* Student Cards Grid */
+    .cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .stu-card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    }
+    .stu-card.overdue { border-color: var(--overdue-border); }
+    .stu-card.due-soon { border-color: var(--due-border); }
+    .stu-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .stu-name { font-weight: 800; font-size: 15px; }
+    .stu-meta { font-size: 12px; color: #475569; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .chip { background: #F1F5F9; padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 11px; }
+    .stu-amt { text-align: right; flex-shrink: 0; }
+    .stu-fee { font-size: 18px; font-weight: 800; }
+    .stu-date { font-size: 11px; color: var(--muted); }
+    .stu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; border-top: 1px solid #F1F5F9; }
+
+    /* Badges */
+    .status {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .status-Active, .status-Sent { background: var(--paid-soft); color: var(--paid); border-color: var(--paid-border); }
+    .status-Due { background: var(--due-soft); color: var(--due); border-color: var(--due-border); }
+    .status-Overdue, .status-Failed { background: var(--overdue-soft); color: var(--overdue); border-color: var(--overdue-border); }
+    .status-Pending { background: var(--due-soft); color: var(--due); border-color: var(--due-border); }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    th {
+      background: #F8FAFC; padding: 12px 14px; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 12px 14px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+
+    /* Forms & Modals */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    .field .input, .field .select { width: 100%; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(15,23,42,.52); backdrop-filter: blur(2px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 500px; max-height: 92vh; overflow-y: auto;
+      border-radius: 20px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(15,23,42,.25);
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; border-bottom: 1px solid #F1F5F9; position: sticky; top: 0; background: #fff; z-index: 2;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; }
+    .modal-sub { font-size: 12px; color: var(--muted); }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .close-btn {
+      width: 34px; height: 34px; border-radius: 999px; border: 0; background: #F1F5F9;
+      color: #475569; font-size: 18px; cursor: pointer; font-weight: 700;
+    }
+    .msg-box {
+      background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 12px;
+      padding: 12px 14px; font-size: 13px; white-space: pre-wrap; word-break: break-word; color: #064E3B;
+    }
+    .qr-box {
+      background: #F8FAFC; border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+    }
+    .qr-img {
+      width: 128px; height: 128px; border-radius: 10px; background: #fff;
+      border: 1px solid var(--border); display: grid; place-items: center; padding: 6px; flex-shrink: 0;
+    }
+    .var-pill {
+      padding: 4px 8px; border-radius: 8px; border: 1px solid #CBD5E1; background: #F8FAFC;
+      font-family: ui-monospace, monospace; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .var-pill:hover { background: var(--brand-soft); color: var(--brand); border-color: #93C5FD; }
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 80;
+      background: #0F172A; color: #fff; padding: 12px 16px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; display: none; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .toast.show { display: block; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .mobile-header { display: flex; }
+      .bottom-nav { display: grid; }
+      .main { margin-left: 0; padding: 16px 14px 88px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .page-title { font-size: 22px; }
+      .toast { bottom: 76px; left: 14px; right: 14px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Desktop Sidebar -->
+  <aside class="sidebar">
+    <div class="brand-row">
+      <div class="logo-box">LF</div>
+      <div>
+        <div class="brand-title">LibFee Flow</div>
+        <div class="brand-sub">Fee &amp; WhatsApp Manager</div>
+      </div>
+    </div>
+    <div class="lib-pill">
+      <div class="lib-pill-name" id="sidebarLibName">Vidya Self-Study Library</div>
+      <div class="lib-pill-upi" id="sidebarUpi">₹ vidyalibrary@okaxis</div>
+    </div>
+    <nav class="nav">
+      <button class="nav-btn active" data-view="dashboard"><span>📊 Dashboard</span><span class="badge-cnt" id="navOverdueBadge">0</span></button>
+      <button class="nav-btn" data-view="students"><span>👥 Students</span></button>
+      <button class="nav-btn" data-view="reminders"><span>🔔 Reminders Log</span></button>
+      <button class="nav-btn" data-view="settings"><span>⚙️ Settings</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="dot"></span>
+      <span>Cron: <strong>09:00 AM IST</strong> daily</span>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0;">
+    <header class="mobile-header">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="logo-box" style="width:34px;height:34px;font-size:14px;">LF</div>
+        <div>
+          <div style="font-weight:800;font-size:14px;line-height:1.1;">LibFee Flow</div>
+          <div id="mobileLibName" style="font-size:11px;color:var(--muted);">Vidya Self-Study Library</div>
+        </div>
+      </div>
+      <span id="mobileOverduePill" class="status status-Overdue">0 overdue</span>
+    </header>
+
+    <main class="main">
+      <!-- VIEW: DASHBOARD -->
+      <section id="view-dashboard"></section>
+      <!-- VIEW: STUDENTS -->
+      <section id="view-students" class="hidden"></section>
+      <!-- VIEW: REMINDERS -->
+      <section id="view-reminders" class="hidden"></section>
+      <!-- VIEW: SETTINGS -->
+      <section id="view-settings" class="hidden"></section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="bottom-nav">
+    <button class="bnav-btn active" data-view="dashboard"><span class="ico">📊</span><span>Home</span></button>
+    <button class="bnav-btn" data-view="students"><span class="ico">👥</span><span>Students</span></button>
+    <button class="bnav-btn" data-view="reminders"><span class="ico">🔔</span><span>Reminders</span></button>
+    <button class="bnav-btn" data-view="settings"><span class="ico">⚙️</span><span>Settings</span></button>
+  </nav>
+</div>
+
+<!-- Modal Backdrop -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = "libfee_flow_standalone_v1";
+
+  const DEFAULT_TEMPLATES = {
+    "3_DAYS_BEFORE": "Namaste {{student_name}} ji! Reminder from {{library_name}}: Aapki Seat #{{seat_number}} ki monthly fee (₹{{amount}}) {{due_date}} ko due hai. Time par pay karke apni seat confirm rakhein. Dhanyawad!",
+    "ON_DUE_DATE": "Namaste {{student_name}} ji! Aaj aapki {{library_name}} ki fee (₹{{amount}}) due hai. Neeche diye link se direct UPI pay karein aur screenshot bhej dein:\n{{upi_link}}",
+    "2_DAYS_OVERDUE": "Hi {{student_name}} ji, {{library_name}} se reminder: Aapki Seat #{{seat_number}} ki fee (₹{{amount}}) {{due_date}} se pending hai. Seat hold rakhne ke liye kripya aaj hi payment complete karein:\n{{upi_link}}",
+    "PAYMENT_RECEIPT": "Thank you {{student_name}} ji! Humein aapki ₹{{amount}} ki fee receive ho gayi hai. Aapki next due date {{next_due_date}} hai. Happy Studying! - {{library_name}}"
+  };
+
+  function startOfDay(d) {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    return x;
+  }
+  function addDays(d, n) {
+    const x = new Date(d);
+    x.setDate(x.getDate() + n);
+    return x;
+  }
+  function addOneMonth(d) {
+    const x = new Date(d);
+    const day = x.getDate();
+    x.setMonth(x.getMonth() + 1);
+    if (x.getDate() < day) x.setDate(0);
+    return x;
+  }
+  function daysDiff(iso) {
+    return Math.round((startOfDay(iso) - startOfDay(new Date())) / 86400000);
+  }
+  function fmtINR(n) {
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Math.round(n || 0));
+  }
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d)) return "—";
+    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  }
+  function fmtMonth(iso) {
+    return new Date(iso).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  }
+  function toInputDate(iso) {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function normPhone(p) {
+    const digits = String(p || "").replace(/\D/g, "");
+    if (digits.length === 10) return "91" + digits;
+    if (digits.length === 11 && digits.startsWith("0")) return "91" + digits.slice(1);
+    return digits;
+  }
+  function buildUpi(amount, seat) {
+    const params = new URLSearchParams({
+      pa: db.library.upi_id.trim(),
+      pn: db.library.name.trim(),
+      am: String(Math.round(amount)),
+      cu: "INR",
+      tn: `Seat ${seat} Library Fee`
+    });
+    return `upi://pay?${params.toString()}`;
+  }
+  function buildWa(phone, text) {
+    return `https://wa.me/${normPhone(phone)}?text=${encodeURIComponent(text)}`;
+  }
+  function renderTpl(tpl, vars) {
+    return tpl
+      .replaceAll("{{student_name}}", vars.student_name)
+      .replaceAll("{{library_name}}", vars.library_name)
+      .replaceAll("{{seat_number}}", vars.seat_number)
+      .replaceAll("{{amount}}", String(vars.amount))
+      .replaceAll("{{due_date}}", vars.due_date)
+      .replaceAll("{{next_due_date}}", vars.next_due_date || vars.due_date)
+      .replaceAll("{{upi_link}}", vars.upi_link);
+  }
+  function getStatus(stu) {
+    if (stu.status === "Inactive") return "Inactive";
+    const diff = daysDiff(stu.next_due_date);
+    if (diff < 0) return "Overdue";
+    if (diff <= 3) return "Due Soon";
+    return "Active";
+  }
+  function dueLabel(iso) {
+    const diff = daysDiff(iso);
+    if (diff < 0) return `${Math.abs(diff)}d overdue`;
+    if (diff === 0) return "Due today";
+    if (diff === 1) return "Due tomorrow";
+    if (diff <= 3) return `Due in ${diff}d`;
+    return `Due ${fmtDate(iso)}`;
+  }
+  function triggerLabel(t) {
+    return t === "3_DAYS_BEFORE" ? "3 Days Before" : t === "ON_DUE_DATE" ? "On Due Date" : "2 Days Overdue";
+  }
+  function suggestedTrigger(iso) {
+    const d = daysDiff(iso);
+    return d < 0 ? "2_DAYS_OVERDUE" : d === 0 ? "ON_DUE_DATE" : "3_DAYS_BEFORE";
+  }
+  function esc(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+  }
+
+  function createSeed() {
+    const today = startOfDay(new Date());
+    const d = n => addDays(today, n).toISOString();
+    const students = [
+      ["stu_01","Aarav Sharma","+919876543210","A-12","Full Day",1500,-95,-5],
+      ["stu_02","Priya Verma","+919811223344","B-04","Morning",900,-63,-3],
+      ["stu_03","Rohan Yadav","+919765432198","C-09","Evening",1000,-122,-2],
+      ["stu_04","Sneha Gupta","+919900112233","A-07","Full Day",1500,-34,-4],
+      ["stu_05","Vikram Patel","+919820123456","D-02","Night",1200,-60,0],
+      ["stu_06","Ananya Singh","+919845678901","B-15","Afternoon",850,-30,0],
+      ["stu_07","Karan Mehta","+919899887766","A-03","Full Day",1500,-148,1],
+      ["stu_08","Neha Tiwari","+919712345678","C-14","Morning",900,-88,2],
+      ["stu_09","Aditya Mishra","+919955443322","D-11","Evening",1000,-57,3],
+      ["stu_10","Pooja Joshi","+919866778899","A-18","Full Day",1500,-160,18],
+      ["stu_11","Siddharth Nair","+919833221100","B-08","Morning",900,-110,22],
+      ["stu_12","Ritu Chauhan","+919799001122","C-05","Afternoon",850,-75,12],
+      ["stu_13","Manish Kumar","+919911002233","D-06","Night",1200,-200,26],
+      ["stu_14","Kavya Reddy","+919888776655","A-20","Full Day",1500,-45,15],
+      ["stu_15","Harshvardhan Dubey","+919744556677","C-19","Evening",1000,-125,9]
+    ].map(([id, full_name, phone_number, seat_number, shift, monthly_fee, joinOff, dueOff]) => ({
+      id, library_id: "lib_vidya_01", full_name, phone_number, seat_number, shift, monthly_fee,
+      joining_date: d(joinOff), next_due_date: d(dueOff), status: "Active", last_reminder_sent: null
+    }));
+
+    const cm = fmtMonth(today);
+    const payments = [
+      { id: "pay_01", student_id: "stu_10", amount: 1500, payment_date: d(-12), method: "UPI", month_covered: cm },
+      { id: "pay_02", student_id: "stu_11", amount: 900, payment_date: d(-8), method: "Cash", month_covered: cm },
+      { id: "pay_03", student_id: "stu_12", amount: 850, payment_date: d(-18), method: "UPI", month_covered: cm },
+      { id: "pay_04", student_id: "stu_13", amount: 1200, payment_date: d(-4), method: "UPI", month_covered: cm },
+      { id: "pay_05", student_id: "stu_14", amount: 1500, payment_date: d(-15), method: "UPI", month_covered: cm },
+      { id: "pay_06", student_id: "stu_15", amount: 1000, payment_date: d(-21), method: "Cash", month_covered: cm }
+    ];
+
+    const reminder_logs = [
+      { id: "rem_01", student_id: "stu_01", trigger_type: "2_DAYS_OVERDUE", message_text: "Hi Aarav Sharma ji, Vidya Self-Study Library se reminder: Aapki Seat #A-12 ki fee (₹1500) pending hai. Seat hold rakhne ke liye kripya aaj hi payment complete karein.", sent_at: d(-3), delivery_status: "Sent" },
+      { id: "rem_02", student_id: "stu_02", trigger_type: "2_DAYS_OVERDUE", message_text: "Hi Priya Verma ji, Vidya Self-Study Library se reminder: Aapki Seat #B-04 ki fee (₹900) pending hai.", sent_at: d(-1), delivery_status: "Sent" },
+      { id: "rem_03", student_id: "stu_03", trigger_type: "2_DAYS_OVERDUE", message_text: "Hi Rohan Yadav ji, Vidya Self-Study Library se reminder: Aapki Seat #C-09 ki fee (₹1000) pending hai.", sent_at: d(0), delivery_status: "Pending" }
+    ];
+
+    return {
+      library: {
+        id: "lib_vidya_01",
+        name: "Vidya Self-Study Library",
+        owner_name: "Rajesh Sharma",
+        owner_phone: "+919876500001",
+        upi_id: "vidyalibrary@okaxis",
+        default_grace_period_days: 3
+      },
+      students,
+      payments,
+      reminder_logs,
+      templates: { ...DEFAULT_TEMPLATES }
+    };
+  }
+
+  let db;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    db = raw ? JSON.parse(raw) : createSeed();
+  } catch {
+    db = createSeed();
+  }
+
+  let state = {
+    view: "dashboard",
+    dashTab: "all",
+    dashSearch: "",
+    stuSearch: "",
+    stuShift: "All",
+    stuStatus: "All",
+    activeTpl: "ON_DUE_DATE",
+    lastCron: null
+  };
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch {}
+  }
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+  function openModal(html) {
+    document.getElementById("modalBox").innerHTML = html;
+    document.getElementById("modalBackdrop").classList.add("open");
+  }
+  function closeModal() {
+    document.getElementById("modalBackdrop").classList.remove("open");
+  }
+  document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+    if (e.target.id === "modalBackdrop") closeModal();
+  });
+
+  function updateChrome() {
+    const overdue = db.students.filter(s => getStatus(s) === "Overdue").length;
+    document.getElementById("sidebarLibName").textContent = db.library.name;
+    document.getElementById("mobileLibName").textContent = db.library.name;
+    document.getElementById("sidebarUpi").textContent = "₹ " + db.library.upi_id;
+    document.getElementById("navOverdueBadge").textContent = overdue;
+    document.getElementById("mobileOverduePill").textContent = `${overdue} overdue`;
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.view === state.view);
+    });
+    ["dashboard","students","reminders","settings"].forEach(v => {
+      document.getElementById("view-" + v).classList.toggle("hidden", v !== state.view);
+    });
+  }
+
+  function renderDashboard() {
+    const active = db.students.filter(s => s.status !== "Inactive");
+    const totalExpected = active.reduce((a, s) => a + s.monthly_fee, 0);
+    const now = new Date();
+    const collected = db.payments
+      .filter(p => {
+        const pd = new Date(p.payment_date);
+        return pd.getMonth() === now.getMonth() && pd.getFullYear() === now.getFullYear();
+      })
+      .reduce((a, p) => a + p.amount, 0);
+    const overdueList = active.filter(s => daysDiff(s.next_due_date) < 0);
+    const pendingOverdue = overdueList.reduce((a, s) => a + s.monthly_fee, 0);
+    const dueTodayList = active.filter(s => daysDiff(s.next_due_date) === 0);
+    const due3List = active.filter(s => { const d = daysDiff(s.next_due_date); return d >= 0 && d <= 3; });
+    const pct = totalExpected > 0 ? Math.min(100, Math.round((collected / totalExpected) * 100)) : 0;
+
+    const q = state.dashSearch.trim().toLowerCase();
+    const filtered = [...db.students]
+      .filter(s => {
+        const d = daysDiff(s.next_due_date);
+        if (state.dashTab === "overdue") return d < 0 && s.status !== "Inactive";
+        if (state.dashTab === "due_today") return d === 0 && s.status !== "Inactive";
+        if (state.dashTab === "due_3_days") return d >= 0 && d <= 3 && s.status !== "Inactive";
+        return true;
+      })
+      .filter(s => !q || s.full_name.toLowerCase().includes(q) || s.seat_number.toLowerCase().includes(q) || s.phone_number.includes(q))
+      .sort((a, b) => new Date(a.next_due_date) - new Date(b.next_due_date));
+
+    const el = document.getElementById("view-dashboard");
+    el.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Dashboard</h1>
+          <div class="page-sub">${esc(db.library.name)} &middot; ${fmtMonth(now)} Fee Overview</div>
+        </div>
+        <button class="btn btn-primary" id="btnDashAdd">+ Add Student</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Expected This Month</div>
+          <div class="kpi-val tabular">${fmtINR(totalExpected)}</div>
+          <div class="kpi-sub">${active.length} active seats</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Collected This Month</div>
+          <div class="kpi-val tabular" style="color:var(--paid);">${fmtINR(collected)}</div>
+          <div class="kpi-sub">${pct}% of monthly target</div>
+        </div>
+        <div class="card" style="border-color:var(--overdue-border);">
+          <div class="kpi-label">Pending Overdue</div>
+          <div class="kpi-val tabular" style="color:var(--overdue);">${fmtINR(pendingOverdue)}</div>
+          <div class="kpi-sub" style="color:var(--overdue);">${overdueList.length} overdue students</div>
+        </div>
+        <div class="card" style="border-color:var(--due-border);">
+          <div class="kpi-label">Due Next 3 Days</div>
+          <div class="kpi-val tabular" style="color:var(--due);">${due3List.length}</div>
+          <div class="kpi-sub" style="color:var(--due);">${dueTodayList.length} due today</div>
+        </div>
+      </div>
+
+      <div class="card progress-wrap">
+        <div class="progress-head">
+          <div><strong>Monthly Collection Progress</strong> <span style="color:var(--muted);" class="tabular">${fmtINR(collected)} / ${fmtINR(totalExpected)}</span></div>
+          <strong style="color:var(--brand);" class="tabular">${pct}% Collected</strong>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="tabs">
+          <button class="tab-btn ${state.dashTab==='all'?'active':''}" data-tab="all">All <span class="tab-cnt">${db.students.length}</span></button>
+          <button class="tab-btn ${state.dashTab==='overdue'?'active':''}" data-tab="overdue">Overdue <span class="tab-cnt">${overdueList.length}</span></button>
+          <button class="tab-btn ${state.dashTab==='due_today'?'active':''}" data-tab="due_today">Due Today <span class="tab-cnt">${dueTodayList.length}</span></button>
+          <button class="tab-btn ${state.dashTab==='due_3_days'?'active':''}" data-tab="due_3_days">Due in 3 Days <span class="tab-cnt">${due3List.length}</span></button>
+        </div>
+        <input class="input" id="dashSearchInput" placeholder="Search name, seat, phone..." value="${esc(state.dashSearch)}" style="min-width:230px;" />
+      </div>
+
+      <div class="cards-grid">
+        ${filtered.length === 0 ? `<div class="card" style="grid-column:1/-1;text-align:center;padding:36px;"><strong>All clear!</strong><div style="color:var(--muted);font-size:13px;margin-top:4px;">No students match this filter.</div></div>` :
+        filtered.map(s => {
+          const st = getStatus(s);
+          const diff = daysDiff(s.next_due_date);
+          const cls = st === "Overdue" ? "overdue" : st === "Due Soon" ? "due-soon" : "";
+          const badgeCls = st === "Due Soon" ? "status-Due" : "status-" + st;
+          return `
+            <div class="stu-card ${cls}">
+              <div class="stu-top">
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="stu-name">${esc(s.full_name)}</span>
+                    <span class="status ${badgeCls}">${st}</span>
+                  </div>
+                  <div class="stu-meta">
+                    <span><strong>#${esc(s.seat_number)}</strong></span>
+                    <span class="chip">${esc(s.shift)}</span>
+                    <span style="font-weight:700;color:${diff<0?'var(--overdue)':diff<=3?'var(--due)':'var(--muted)'};">${dueLabel(s.next_due_date)}</span>
+                  </div>
+                </div>
+                <div class="stu-amt">
+                  <div class="stu-fee tabular">${fmtINR(s.monthly_fee)}</div>
+                  <div class="stu-date">${fmtDate(s.next_due_date)}</div>
+                </div>
+              </div>
+              <div class="stu-actions">
+                <button class="btn btn-sm btn-wa" data-remind="${s.id}">💬 WhatsApp</button>
+                <button class="btn btn-sm btn-primary" data-pay="${s.id}">✓ Mark as Paid</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    el.querySelector("#btnDashAdd").onclick = () => showStudentModal(null);
+    el.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.dashTab = b.dataset.tab; renderDashboard(); });
+    el.querySelector("#dashSearchInput").oninput = (e) => { state.dashSearch = e.target.value; renderDashboard(); const inp = document.getElementById("dashSearchInput"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };
+    bindRowActions(el);
+  }
+
+  function renderStudents() {
+    const q = state.stuSearch.trim().toLowerCase();
+    const list = [...db.students]
+      .filter(s => state.stuShift === "All" || s.shift === state.stuShift)
+      .filter(s => state.stuStatus === "All" || getStatus(s) === state.stuStatus)
+      .filter(s => !q || s.full_name.toLowerCase().includes(q) || s.seat_number.toLowerCase().includes(q) || s.phone_number.includes(q))
+      .sort((a, b) => a.seat_number.localeCompare(b.seat_number));
+
+    const el = document.getElementById("view-students");
+    el.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Student Directory</h1>
+          <div class="page-sub">${db.students.length} total students &middot; Manage seats, shifts &amp; fee cycles</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-outline" id="btnCsv">📥 Bulk CSV</button>
+          <button class="btn btn-primary" id="btnAddStu">+ Add Student</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px;">
+        <input class="input" id="stuSearch" placeholder="Search name, seat, phone..." value="${esc(state.stuSearch)}" style="flex:1;min-width:200px;" />
+        <select class="select" id="stuShift">
+          ${["All","Morning","Afternoon","Evening","Full Day","Night"].map(x => `<option value="${x}" ${state.stuShift===x?'selected':''}>${x==='All'?'All Shifts':x}</option>`).join("")}
+        </select>
+        <select class="select" id="stuStatus">
+          ${["All","Overdue","Due Soon","Active","Inactive"].map(x => `<option value="${x}" ${state.stuStatus===x?'selected':''}>${x==='All'?'All Status':x}</option>`).join("")}
+        </select>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Seat / Shift</th>
+                <th>Fee</th>
+                <th>Next Due</th>
+                <th>Status</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(s => {
+                const st = getStatus(s);
+                const badgeCls = st === "Due Soon" ? "status-Due" : "status-" + st;
+                return `
+                  <tr>
+                    <td>
+                      <div style="font-weight:700;">${esc(s.full_name)}</div>
+                      <div style="font-size:11px;color:var(--muted);" class="tabular">${esc(s.phone_number)}</div>
+                    </td>
+                    <td><strong>#${esc(s.seat_number)}</strong><div style="font-size:11px;color:var(--muted);">${esc(s.shift)}</div></td>
+                    <td class="tabular" style="font-weight:800;">${fmtINR(s.monthly_fee)}</td>
+                    <td>${fmtDate(s.next_due_date)}<div style="font-size:11px;color:var(--muted);">Joined ${fmtDate(s.joining_date)}</div></td>
+                    <td><span class="status ${badgeCls}">${st}</span></td>
+                    <td style="text-align:right;">
+                      <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                        <button class="btn btn-sm btn-wa" data-remind="${s.id}">💬</button>
+                        <button class="btn btn-sm btn-primary" data-pay="${s.id}">Paid</button>
+                        <button class="btn btn-sm btn-outline" data-edit="${s.id}">Edit</button>
+                        <button class="btn btn-sm btn-danger" data-del="${s.id}">Del</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+              ${list.length === 0 ? `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted);">No students found.</td></tr>` : ""}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#btnAddStu").onclick = () => showStudentModal(null);
+    el.querySelector("#btnCsv").onclick = () => showCsvModal();
+    el.querySelector("#stuSearch").oninput = e => { state.stuSearch = e.target.value; renderStudents(); const i = document.getElementById("stuSearch"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
+    el.querySelector("#stuShift").onchange = e => { state.stuShift = e.target.value; renderStudents(); };
+    el.querySelector("#stuStatus").onchange = e => { state.stuStatus = e.target.value; renderStudents(); };
+    el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => showStudentModal(db.students.find(x => x.id === b.dataset.edit)));
+    el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      const stu = db.students.find(x => x.id === b.dataset.del);
+      if (stu && confirm(`Delete ${stu.full_name} (#${stu.seat_number})?`)) {
+        db.students = db.students.filter(x => x.id !== stu.id);
+        save(); renderAll(); toast("Student removed");
+      }
+    });
+    bindRowActions(el);
+  }
+
+  function renderReminders() {
+    const stuMap = new Map(db.students.map(s => [s.id, s]));
+    const el = document.getElementById("view-reminders");
+    el.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Reminders Log</h1>
+          <div class="page-sub">Automated WhatsApp reminder engine &amp; dispatch history</div>
+        </div>
+        <button class="btn btn-primary" id="btnRunCron">▶ Run Reminder Check Now</button>
+      </div>
+
+      <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px;">
+        <div>
+          <div class="kpi-label">Daily Schedule</div>
+          <div style="font-weight:800;font-size:14px;margin-top:4px;">09:00 AM IST (03:30 UTC)</div>
+          <div style="font-size:11px;color:var(--muted);font-family:ui-monospace,monospace;">/api/cron/send-reminders</div>
+        </div>
+        <div>
+          <div class="kpi-label">Active Mode</div>
+          <div style="font-weight:800;font-size:14px;margin-top:4px;">1-Click wa.me Fallback</div>
+          <div style="font-size:11px;color:var(--muted);">Zero WhatsApp API cost</div>
+        </div>
+        <div>
+          <div class="kpi-label">Trigger Rules</div>
+          <div style="font-size:12px;font-weight:600;margin-top:4px;">3 Days Before &middot; On Due Date &middot; 2+ Days Overdue</div>
+        </div>
+      </div>
+
+      ${state.lastCron ? `
+        <div class="card" style="background:var(--paid-soft);border-color:var(--paid-border);margin-bottom:16px;">
+          <div style="font-weight:800;color:var(--paid);margin-bottom:10px;">
+            ✓ Evaluated ${state.lastCron.total} students — ${state.lastCron.items.length} reminders ready
+          </div>
+          <div class="cards-grid">
+            ${state.lastCron.items.map(it => `
+              <div style="background:#fff;border:1px solid var(--paid-border);border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                  <div style="font-weight:700;font-size:13px;">${esc(it.name)} (#${esc(it.seat)})</div>
+                  <div style="font-size:11px;color:var(--muted);">${triggerLabel(it.trigger)} &middot; ${fmtINR(it.amount)}</div>
+                </div>
+                <a class="btn btn-sm btn-paid" href="${it.waLink}" target="_blank" rel="noopener">Send</a>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div style="padding:14px 18px;border-bottom:1px solid #F1F5F9;font-weight:800;font-size:14px;">
+          Recent Reminders (${db.reminder_logs.length})
+        </div>
+        <div>
+          ${db.reminder_logs.map(l => {
+            const stu = stuMap.get(l.student_id);
+            return `
+              <div style="padding:14px 18px;border-bottom:1px solid #F1F5F9;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start;">
+                <div style="flex:1;min-width:240px;">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+                    <strong>${stu ? esc(stu.full_name) + " (#" + esc(stu.seat_number) + ")" : "Student"}</strong>
+                    <span class="chip">${triggerLabel(l.trigger_type)}</span>
+                    <span class="status status-${l.delivery_status}">${l.delivery_status}</span>
+                  </div>
+                  <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-word;">${esc(l.message_text)}</div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:5px;">${fmtDate(l.sent_at)}</div>
+                </div>
+                ${stu ? `<a class="btn btn-sm btn-wa" href="${buildWa(stu.phone_number, l.message_text)}" target="_blank" rel="noopener">💬 Open WhatsApp</a>` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+
+    el.querySelector("#btnRunCron").onclick = () => {
+      const items = [];
+      const nowIso = new Date().toISOString();
+      db.students.forEach(s => {
+        if (s.status === "Inactive") return;
+        const diff = daysDiff(s.next_due_date);
+        let trigger = null;
+        if (diff === 3) trigger = "3_DAYS_BEFORE";
+        else if (diff === 0) trigger = "ON_DUE_DATE";
+        else if (diff <= -2) trigger = "2_DAYS_OVERDUE";
+        if (!trigger) return;
+        const upi = buildUpi(s.monthly_fee, s.seat_number);
+        const msg = renderTpl(db.templates[trigger], {
+          student_name: s.full_name,
+          library_name: db.library.name,
+          seat_number: s.seat_number,
+          amount: s.monthly_fee,
+          due_date: fmtDate(s.next_due_date),
+          upi_link: upi
+        });
+        db.reminder_logs.unshift({
+          id: "rem_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          student_id: s.id,
+          trigger_type: trigger,
+          message_text: msg,
+          sent_at: nowIso,
+          delivery_status: "Pending"
+        });
+        items.push({ name: s.full_name, seat: s.seat_number, trigger, amount: s.monthly_fee, waLink: buildWa(s.phone_number, msg) });
+      });
+      state.lastCron = { total: db.students.length, items };
+      save();
+      renderReminders();
+      toast(`${items.length} reminders queued!`);
+    };
+  }
+
+  function renderSettings() {
+    const el = document.getElementById("view-settings");
+    const sample = renderTpl(db.templates[state.activeTpl], {
+      student_name: "Aarav Sharma",
+      library_name: db.library.name,
+      seat_number: "A-12",
+      amount: 1500,
+      due_date: "01 Jan 2027",
+      next_due_date: "01 Feb 2027",
+      upi_link: buildUpi(1500, "A-12")
+    });
+
+    el.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Settings</h1>
+          <div class="page-sub">Library UPI details &amp; Hinglish/English WhatsApp templates</div>
+        </div>
+        <button class="btn btn-primary" id="btnSaveSettings">💾 Save Settings</button>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="font-size:15px;font-weight:800;margin-bottom:14px;">Library &amp; UPI Profile</h3>
+        <div class="grid-2">
+          <div class="field"><label>Library Name</label><input class="input" id="setLibName" value="${esc(db.library.name)}" /></div>
+          <div class="field"><label>UPI ID (for QR &amp; links)</label><input class="input" id="setUpi" value="${esc(db.library.upi_id)}" style="font-family:ui-monospace,monospace;" /></div>
+          <div class="field"><label>Owner Name</label><input class="input" id="setOwner" value="${esc(db.library.owner_name)}" /></div>
+          <div class="field"><label>Owner Phone</label><input class="input" id="setPhone" value="${esc(db.library.owner_phone)}" /></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <h3 style="font-size:15px;font-weight:800;">WhatsApp Message Templates</h3>
+          <button class="btn btn-sm btn-outline" id="btnRestoreTpl">↺ Restore Defaults</button>
+        </div>
+        <div class="tabs" style="margin-bottom:12px;">
+          ${[["3_DAYS_BEFORE","3 Days Before"],["ON_DUE_DATE","On Due Date"],["2_DAYS_OVERDUE","2 Days Overdue"],["PAYMENT_RECEIPT","Payment Receipt"]]
+            .map(([k,l]) => `<button class="tab-btn ${state.activeTpl===k?'active':''}" data-tpl="${k}">${l}</button>`).join("")}
+        </div>
+        <textarea class="textarea" rows="4" id="tplEditor">${esc(db.templates[state.activeTpl])}</textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px;align-items:center;">
+          <span style="font-size:11px;color:var(--muted);font-weight:600;">Insert:</span>
+          ${["{{student_name}}","{{library_name}}","{{seat_number}}","{{amount}}","{{due_date}}","{{next_due_date}}","{{upi_link}}"]
+            .map(v => `<button class="var-pill" data-var="${v}">${v}</button>`).join("")}
+        </div>
+        <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px;">Live Preview</div>
+        <div class="msg-box">${esc(sample)}</div>
+      </div>
+
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <div style="font-weight:800;font-size:14px;">Reset Demo Data</div>
+          <div style="font-size:12px;color:var(--muted);">Restore the original 15 seeded Indian library students.</div>
+        </div>
+        <button class="btn btn-sm btn-danger" id="btnResetDemo">↺ Reset Demo Data</button>
+      </div>
+    `;
+
+    el.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => {
+      db.templates[state.activeTpl] = el.querySelector("#tplEditor").value;
+      state.activeTpl = b.dataset.tpl;
+      renderSettings();
+    });
+    el.querySelectorAll("[data-var]").forEach(b => b.onclick = () => {
+      const ed = el.querySelector("#tplEditor");
+      ed.value += (ed.value.endsWith(" ") ? "" : " ") + b.dataset.var;
+      db.templates[state.activeTpl] = ed.value;
+      renderSettings();
+    });
+    el.querySelector("#btnRestoreTpl").onclick = () => { db.templates = { ...DEFAULT_TEMPLATES }; save(); renderSettings(); toast("Default templates restored"); };
+    el.querySelector("#btnSaveSettings").onclick = () => {
+      db.library.name = el.querySelector("#setLibName").value.trim() || db.library.name;
+      db.library.upi_id = el.querySelector("#setUpi").value.trim() || db.library.upi_id;
+      db.library.owner_name = el.querySelector("#setOwner").value.trim();
+      db.library.owner_phone = el.querySelector("#setPhone").value.trim();
+      db.templates[state.activeTpl] = el.querySelector("#tplEditor").value;
+      save(); updateChrome(); renderSettings(); toast("Settings saved!");
+    };
+    el.querySelector("#btnResetDemo").onclick = () => {
+      if (confirm("Reset all demo data back to 15 sample students?")) {
+        db = createSeed(); state.lastCron = null; save(); renderAll(); toast("Demo data reset!");
+      }
+    };
+  }
+
+  function showPayModal(stu) {
+    if (!stu) return;
+    openModal(`
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Mark Fee as Paid</div>
+          <div class="modal-sub">${esc(stu.full_name)} &middot; Seat #${esc(stu.seat_number)}</div>
+        </div>
+        <button class="close-btn" id="mClose">×</button>
+      </div>
+      <div class="modal-body" id="payBody">
+        <div class="field">
+          <label>Amount Received (₹)</label>
+          <input class="input tabular" type="number" id="payAmt" value="${stu.monthly_fee}" style="font-size:18px;font-weight:800;height:48px;" />
+        </div>
+        <div class="field">
+          <label>Payment Mode</label>
+          <select class="select" id="payMode">
+            <option value="UPI">UPI</option>
+            <option value="Cash">Cash</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Month Covered</label>
+          <input class="input" id="payMonth" value="${fmtMonth(stu.next_due_date)}" />
+        </div>
+        <div style="font-size:12px;color:var(--muted);">Confirming automatically advances the next due date by <strong>+1 month</strong> and generates a WhatsApp receipt.</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-outline" id="mCancel" style="flex:1;">Cancel</button>
+          <button class="btn btn-paid" id="payConfirm" style="flex:1.6;">✓ Confirm Paid</button>
+        </div>
+      </div>
+    `);
+    document.getElementById("mClose").onclick = closeModal;
+    document.getElementById("mCancel").onclick = closeModal;
+    document.getElementById("payConfirm").onclick = () => {
+      const amt = Math.round(Number(document.getElementById("payAmt").value) || stu.monthly_fee);
+      const method = document.getElementById("payMode").value;
+      const month = document.getElementById("payMonth").value.trim() || fmtMonth(stu.next_due_date);
+      const nextDue = addOneMonth(stu.next_due_date).toISOString();
+      stu.next_due_date = nextDue;
+      stu.status = getStatus(stu);
+      db.payments.unshift({
+        id: "pay_" + Date.now(),
+        student_id: stu.id,
+        amount: amt,
+        payment_date: new Date().toISOString(),
+        method,
+        month_covered: month
+      });
+      save(); renderAll();
+      const receiptMsg = renderTpl(db.templates.PAYMENT_RECEIPT, {
+        student_name: stu.full_name,
+        library_name: db.library.name,
+        seat_number: stu.seat_number,
+        amount: amt,
+        due_date: fmtDate(nextDue),
+        next_due_date: fmtDate(nextDue),
+        upi_link: buildUpi(amt, stu.seat_number)
+      });
+      document.getElementById("payBody").innerHTML = `
+        <div style="background:var(--paid-soft);border:1px solid var(--paid-border);border-radius:12px;padding:12px;">
+          <strong style="color:var(--paid);">✓ ${fmtINR(amt)} received via ${method}</strong>
+          <div style="font-size:12px;color:#334155;margin-top:3px;">Next due date updated to <strong>${fmtDate(nextDue)}</strong></div>
+        </div>
+        <div class="msg-box">${esc(receiptMsg)}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <a class="btn btn-paid" href="${buildWa(stu.phone_number, receiptMsg)}" target="_blank" rel="noopener">💬 Send Receipt</a>
+          <button class="btn btn-outline" id="btnDlReceipt">⬇ Download</button>
+        </div>
+        <button class="btn btn-outline" id="btnPayDone">Done</button>
+      `;
+      document.getElementById("btnPayDone").onclick = closeModal;
+      document.getElementById("btnDlReceipt").onclick = () => {
+        const txt = `${db.library.name}\nFEE RECEIPT\nStudent: ${stu.full_name}\nSeat: #${stu.seat_number}\nAmount: ${fmtINR(amt)} (${method})\nMonth: ${month}\nNext Due: ${fmtDate(nextDue)}`;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
+        a.download = `receipt-${stu.seat_number}.txt`;
+        a.click();
+      };
+      toast("Payment recorded!");
+    };
+  }
+
+  function showRemindModal(stu) {
+    if (!stu) return;
+    let trigger = suggestedTrigger(stu.next_due_date);
+    function draw() {
+      const upi = buildUpi(stu.monthly_fee, stu.seat_number);
+      const msg = renderTpl(db.templates[trigger], {
+        student_name: stu.full_name,
+        library_name: db.library.name,
+        seat_number: stu.seat_number,
+        amount: stu.monthly_fee,
+        due_date: fmtDate(stu.next_due_date),
+        upi_link: upi
+      });
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(upi)}`;
+      openModal(`
+        <div class="modal-head">
+          <div>
+            <div class="modal-title">Send WhatsApp Reminder</div>
+            <div class="modal-sub">${esc(stu.full_name)} &middot; Seat #${esc(stu.seat_number)} &middot; ${fmtINR(stu.monthly_fee)}</div>
+          </div>
+          <button class="close-btn" id="mClose">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="tabs">
+            ${["3_DAYS_BEFORE","ON_DUE_DATE","2_DAYS_OVERDUE"].map(t => `<button class="tab-btn ${trigger===t?'active':''}" data-tr="${t}" style="font-size:11px;padding:6px 10px;">${triggerLabel(t)}</button>`).join("")}
+          </div>
+          <div class="qr-box">
+            <div class="qr-img"><img src="${qrUrl}" alt="UPI QR" style="width:100%;height:100%;object-fit:contain;" /></div>
+            <div style="flex:1;min-width:160px;">
+              <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">Dynamic UPI QR</div>
+              <div style="font-size:20px;font-weight:800;margin:2px 0;" class="tabular">${fmtINR(stu.monthly_fee)}</div>
+              <div style="font-size:11px;font-family:ui-monospace,monospace;color:#475569;word-break:break-all;">${esc(db.library.upi_id)}</div>
+              <button class="btn btn-sm btn-outline" id="btnCopyUpi" style="margin-top:8px;">Copy UPI Link</button>
+            </div>
+          </div>
+          <div class="msg-box">${esc(msg)}</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline" id="btnCopyMsg" style="flex:1;">Copy Text</button>
+            <button class="btn btn-paid" id="btnSendWa" style="flex:1.6;">💬 Send via WhatsApp</button>
+          </div>
+        </div>
+      `);
+      document.getElementById("mClose").onclick = closeModal;
+      document.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => { trigger = b.dataset.tr; draw(); });
+      document.getElementById("btnCopyUpi").onclick = () => { navigator.clipboard?.writeText(upi); toast("UPI link copied!"); };
+      document.getElementById("btnCopyMsg").onclick = () => { navigator.clipboard?.writeText(msg); toast("Message copied!"); };
+      document.getElementById("btnSendWa").onclick = () => {
+        db.reminder_logs.unshift({
+          id: "rem_" + Date.now(),
+          student_id: stu.id,
+          trigger_type: trigger,
+          message_text: msg,
+          sent_at: new Date().toISOString(),
+          delivery_status: "Sent"
+        });
+        stu.last_reminder_sent = new Date().toISOString();
+        save();
+        window.open(buildWa(stu.phone_number, msg), "_blank", "noopener");
+        toast("Reminder logged & opened in WhatsApp!");
+      };
+    }
+    draw();
+  }
+
+  function showStudentModal(stu) {
+    const isEdit = Boolean(stu);
+    const today = toInputDate(new Date());
+    const next = toInputDate(addOneMonth(new Date()));
+    openModal(`
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">${isEdit ? "Edit Student" : "Add New Student"}</div>
+          <div class="modal-sub">Next due date auto-calculates from joining date.</div>
+        </div>
+        <button class="close-btn" id="mClose">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="field" style="grid-column:1/-1;"><label>Full Name *</label><input class="input" id="fName" value="${esc(stu?.full_name || "")}" placeholder="e.g. Rahul Verma" /></div>
+          <div class="field"><label>WhatsApp Phone *</label><input class="input" id="fPhone" value="${esc((stu?.phone_number || "").replace(/^\+91/,""))}" placeholder="9876543210" /></div>
+          <div class="field"><label>Seat Number *</label><input class="input" id="fSeat" value="${esc(stu?.seat_number || "")}" placeholder="A-14" /></div>
+          <div class="field"><label>Shift</label>
+            <select class="select" id="fShift">${["Morning","Afternoon","Evening","Full Day","Night"].map(x => `<option value="${x}" ${(stu?.shift||'Full Day')===x?'selected':''}>${x}</option>`).join("")}</select>
+          </div>
+          <div class="field"><label>Monthly Fee (₹) *</label><input class="input tabular" type="number" id="fFee" value="${stu?.monthly_fee || 1200}" /></div>
+          <div class="field"><label>Joining Date</label><input class="input" type="date" id="fJoin" value="${stu ? toInputDate(stu.joining_date) : today}" /></div>
+          <div class="field"><label>Next Due Date</label><input class="input" type="date" id="fDue" value="${stu ? toInputDate(stu.next_due_date) : next}" /></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button class="btn btn-outline" id="mCancel" style="flex:1;">Cancel</button>
+          <button class="btn btn-primary" id="fSave" style="flex:1.6;">${isEdit ? "Save Changes" : "Add Student"}</button>
+        </div>
+      </div>
+    `);
+    document.getElementById("mClose").onclick = closeModal;
+    document.getElementById("mCancel").onclick = closeModal;
+    document.getElementById("fJoin").onchange = e => {
+      if (!isEdit && e.target.value) document.getElementById("fDue").value = toInputDate(addOneMonth(e.target.value));
+    };
+    document.getElementById("fSave").onclick = () => {
+      const name = document.getElementById("fName").value.trim();
+      const phone = "+" + normPhone(document.getElementById("fPhone").value);
+      const seat = document.getElementById("fSeat").value.trim();
+      const shift = document.getElementById("fShift").value;
+      const fee = Math.round(Number(document.getElementById("fFee").value) || 0);
+      const join = document.getElementById("fJoin").value;
+      const due = document.getElementById("fDue").value;
+      if (!name || !seat || fee <= 0) { toast("Please fill required fields"); return; }
+      if (isEdit) {
+        Object.assign(stu, { full_name: name, phone_number: phone, seat_number: seat, shift, monthly_fee: fee, joining_date: new Date(join).toISOString(), next_due_date: new Date(due).toISOString() });
+        stu.status = getStatus(stu);
+        toast("Student updated!");
+      } else {
+        const s = {
+          id: "stu_" + Date.now(), library_id: db.library.id, full_name: name, phone_number: phone,
+          seat_number: seat, shift, monthly_fee: fee, joining_date: new Date(join).toISOString(),
+          next_due_date: new Date(due).toISOString(), status: "Active", last_reminder_sent: null
+        };
+        s.status = getStatus(s);
+        db.students.unshift(s);
+        toast("Student added!");
+      }
+      save(); closeModal(); renderAll();
+    };
+  }
+
+  function showCsvModal() {
+    openModal(`
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Bulk CSV Import</div>
+          <div class="modal-sub">Paste or upload CSV rows: full_name,phone_number,seat_number,shift,monthly_fee</div>
+        </div>
+        <button class="close-btn" id="mClose">×</button>
+      </div>
+      <div class="modal-body">
+        <textarea class="textarea" rows="5" id="csvText" placeholder="full_name,phone_number,seat_number,shift,monthly_fee&#10;Amit Kulkarni,9876501122,E-01,Morning,900&#10;Deepika Nair,9811002233,E-02,Full Day,1500"></textarea>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-outline" id="mCancel" style="flex:1;">Cancel</button>
+          <button class="btn btn-primary" id="csvGo" style="flex:1.6;">Import Students</button>
+        </div>
+      </div>
+    `);
+    document.getElementById("mClose").onclick = closeModal;
+    document.getElementById("mCancel").onclick = closeModal;
+    document.getElementById("csvGo").onclick = () => {
+      const lines = document.getElementById("csvText").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) { toast("Add header + at least 1 row"); return; }
+      let count = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const [name, phone, seat, shift, fee] = lines[i].split(",").map(x => (x || "").trim());
+        if (!name || !phone) continue;
+        db.students.unshift({
+          id: "stu_" + Date.now() + "_" + i,
+          library_id: db.library.id,
+          full_name: name,
+          phone_number: "+" + normPhone(phone),
+          seat_number: seat || `S-${i}`,
+          shift: ["Morning","Afternoon","Evening","Full Day","Night"].includes(shift) ? shift : "Full Day",
+          monthly_fee: Math.round(Number(fee) || 1200),
+          joining_date: new Date().toISOString(),
+          next_due_date: addOneMonth(new Date()).toISOString(),
+          status: "Active",
+          last_reminder_sent: null
+        });
+        count++;
+      }
+      save(); closeModal(); renderAll(); toast(`Imported ${count} students!`);
+    };
+  }
+
+  function bindRowActions(root) {
+    root.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => showPayModal(db.students.find(x => x.id === b.dataset.pay)));
+    root.querySelectorAll("[data-remind]").forEach(b => b.onclick = () => showRemindModal(db.students.find(x => x.id === b.dataset.remind)));
+  }
+
+  function renderAll() {
+    updateChrome();
+    renderDashboard();
+    renderStudents();
+    renderReminders();
+    renderSettings();
+  }
+
+  document.querySelectorAll("[data-view]").forEach(btn => {
+    btn.onclick = () => {
+      state.view = btn.dataset.view;
+      updateChrome();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
